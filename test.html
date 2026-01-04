@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Last Sunday - Edge Case Tests</title>
+    <style>
+        body { font-family: monospace; padding: 20px; }
+        .pass { color: green; }
+        .fail { color: red; }
+        .test-section { margin: 20px 0; padding: 10px; border: 1px solid #ccc; }
+        h2 { margin-top: 0; }
+    </style>
+</head>
+<body>
+    <h1>Last Sunday Extension - Edge Case Tests</h1>
+    <div id="results"></div>
+
+    <script>
+        // Copy the getWeekNumber function from main.js
+        function getWeekNumber(d) {
+            d = new Date(+d);
+            d.setHours(0,0,0);
+            d.setDate(d.getDate() + 4 - (d.getDay()||7));
+            var yearStart = new Date(d.getFullYear(),0,1);
+            var weekNo = Math.ceil(( ( (d - yearStart) / 86400000) + 1)/7);
+            return [d.getFullYear(), weekNo];
+        }
+
+        function weeksInYear(year) {
+            var month = 11, day = 31, week;
+            do {
+                d = new Date(year, month, day--);
+                week = getWeekNumber(d)[1];
+            } while (week == 1);
+            return week;
+        }
+
+        // Simulate the week block logic (FIXED version)
+        function getWeekBlockType(weekYear, weekOfYear, currentYear, currentWeek, weeksUntilStart, curWeek) {
+            if (curWeek < weeksUntilStart) return 'weekBlockNotBorn';
+            if (weekYear < currentYear) return 'weekBlockSpent';
+            if (weekYear == currentYear) {
+                // FIXED: using < instead of <=
+                if (weekOfYear < currentWeek) return 'weekBlockSpent';
+                else return 'weekBlockLeft';
+            }
+            return 'weekBlockLeft';
+        }
+
+        // OLD buggy version for comparison
+        function getWeekBlockTypeBuggy(weekYear, weekOfYear, currentYear, currentWeek, weeksUntilStart, curWeek) {
+            if (curWeek < weeksUntilStart) return 'weekBlockNotBorn';
+            if (weekYear < currentYear) return 'weekBlockSpent';
+            if (weekYear == currentYear) {
+                // BUG: using <= marks current week as spent
+                if (weekOfYear <= currentWeek) return 'weekBlockSpent';
+                else return 'weekBlockLeft';
+            }
+            return 'weekBlockLeft';
+        }
+
+        let results = [];
+
+        function test(name, condition, details = '') {
+            results.push({
+                name: name,
+                passed: condition,
+                details: details
+            });
+        }
+
+        // ============ TEST CASES ============
+
+        // Test 1: Current date (Jan 4, 2026 - Saturday of week 1)
+        (function() {
+            const today = new Date(2026, 0, 4); // Jan 4, 2026
+            const [year, week] = getWeekNumber(today);
+            test(
+                "Jan 4, 2026 should be week 1 of 2026",
+                year === 2026 && week === 1,
+                `Got: year=${year}, week=${week}`
+            );
+        })();
+
+        // Test 2: Jan 1, 2026 (Thursday - first day of week 1)
+        (function() {
+            const date = new Date(2026, 0, 1);
+            const [year, week] = getWeekNumber(date);
+            test(
+                "Jan 1, 2026 should be week 1 of 2026",
+                year === 2026 && week === 1,
+                `Got: year=${year}, week=${week}`
+            );
+        })();
+
+        // Test 3: Current week should NOT be marked as spent (the bug fix)
+        (function() {
+            const currentYear = 2026;
+            const currentWeek = 1;
+            const result = getWeekBlockType(2026, 1, currentYear, currentWeek, 0, 100);
+            const buggyResult = getWeekBlockTypeBuggy(2026, 1, currentYear, currentWeek, 0, 100);
+            test(
+                "Current week (2026 week 1) should be 'weekBlockLeft' not 'weekBlockSpent'",
+                result === 'weekBlockLeft',
+                `Fixed: ${result}, Buggy: ${buggyResult}`
+            );
+        })();
+
+        // Test 4: Previous week should be marked as spent
+        (function() {
+            const currentYear = 2026;
+            const currentWeek = 2;
+            const result = getWeekBlockType(2026, 1, currentYear, currentWeek, 0, 100);
+            test(
+                "Previous week (week 1 when current is week 2) should be 'weekBlockSpent'",
+                result === 'weekBlockSpent',
+                `Got: ${result}`
+            );
+        })();
+
+        // Test 5: Leap year 2024 - should have 52 weeks
+        (function() {
+            const weeks = weeksInYear(2024);
+            test(
+                "2024 (leap year) should have 52 weeks",
+                weeks === 52,
+                `Got: ${weeks} weeks`
+            );
+        })();
+
+        // Test 6: 2020 - a year with 53 weeks
+        (function() {
+            const weeks = weeksInYear(2020);
+            test(
+                "2020 should have 53 weeks (ISO week year)",
+                weeks === 53,
+                `Got: ${weeks} weeks`
+            );
+        })();
+
+        // Test 7: Dec 31, 2020 should be week 53
+        (function() {
+            const date = new Date(2020, 11, 31);
+            const [year, week] = getWeekNumber(date);
+            test(
+                "Dec 31, 2020 should be week 53 of 2020",
+                year === 2020 && week === 53,
+                `Got: year=${year}, week=${week}`
+            );
+        })();
+
+        // Test 8: Jan 1, 2021 should be week 53 of 2020 (ISO week)
+        (function() {
+            const date = new Date(2021, 0, 1);
+            const [year, week] = getWeekNumber(date);
+            test(
+                "Jan 1, 2021 should be week 53 of 2020 (ISO week numbering)",
+                year === 2020 && week === 53,
+                `Got: year=${year}, week=${week}`
+            );
+        })();
+
+        // Test 9: Year boundary - last day of 2025
+        (function() {
+            const date = new Date(2025, 11, 31);
+            const [year, week] = getWeekNumber(date);
+            test(
+                "Dec 31, 2025 - check week calculation",
+                week >= 1 && week <= 53,
+                `Got: year=${year}, week=${week}`
+            );
+        })();
+
+        // Test 10: Future year should be weekBlockLeft
+        (function() {
+            const result = getWeekBlockType(2027, 1, 2026, 1, 0, 100);
+            test(
+                "Future year (2027) should be 'weekBlockLeft'",
+                result === 'weekBlockLeft',
+                `Got: ${result}`
+            );
+        })();
+
+        // Test 11: Past year should be weekBlockSpent
+        (function() {
+            const result = getWeekBlockType(2025, 52, 2026, 1, 0, 100);
+            test(
+                "Past year (2025) should be 'weekBlockSpent'",
+                result === 'weekBlockSpent',
+                `Got: ${result}`
+            );
+        })();
+
+        // Test 12: Week 53 edge case in a 53-week year
+        (function() {
+            // If we're in week 1 of 2021, week 53 of 2020 should be spent
+            const result = getWeekBlockType(2020, 53, 2021, 1, 0, 100);
+            test(
+                "Week 53 of previous year should be 'weekBlockSpent'",
+                result === 'weekBlockSpent',
+                `Got: ${result}`
+            );
+        })();
+
+        // Test 13: ISO week boundary - Sunday is LAST day of week, moves week number forward
+        // ISO weeks run Monday-Sunday, so Sunday belongs to the NEXT week number
+        (function() {
+            const saturday = new Date(2026, 0, 4);  // Last day before Sunday
+            const sunday = new Date(2026, 0, 5);    // Sunday = new week in ISO
+            const [satYear, satWeek] = getWeekNumber(saturday);
+            const [sunYear, sunWeek] = getWeekNumber(sunday);
+            test(
+                "ISO weeks: Saturday Jan 4 = week 1, Sunday Jan 5 = week 2 (Sunday starts new ISO week)",
+                satWeek === 1 && sunWeek === 2,
+                `Saturday: week ${satWeek}, Sunday: week ${sunWeek}`
+            );
+        })();
+
+        // Test 14: Sunday and Monday same week (both in week 2)
+        (function() {
+            const sunday = new Date(2026, 0, 5);
+            const monday = new Date(2026, 0, 6);
+            const [sunYear, sunWeek] = getWeekNumber(sunday);
+            const [monYear, monWeek] = getWeekNumber(monday);
+            test(
+                "Sunday Jan 5 and Monday Jan 6 should both be week 2 (ISO week runs Mon-Sun)",
+                sunWeek === 2 && monWeek === 2,
+                `Sunday: week ${sunWeek}, Monday: week ${monWeek}`
+            );
+        })();
+
+        // Test 15: Edge case - exactly at week boundary
+        (function() {
+            const currentYear = 2026;
+            const currentWeek = 1;
+            // Week 1 of current year - should be left (green)
+            const thisWeek = getWeekBlockType(2026, 1, currentYear, currentWeek, 0, 100);
+            // Week 52 of previous year - should be spent (red)
+            const lastWeekLastYear = getWeekBlockType(2025, 52, currentYear, currentWeek, 0, 100);
+            test(
+                "Week boundary: current week=left, last week of prev year=spent",
+                thisWeek === 'weekBlockLeft' && lastWeekLastYear === 'weekBlockSpent',
+                `This week: ${thisWeek}, Last week 2025: ${lastWeekLastYear}`
+            );
+        })();
+
+        // Test 16: 2026 weeks count
+        (function() {
+            const weeks = weeksInYear(2026);
+            test(
+                "2026 should have 53 weeks",
+                weeks === 53,
+                `Got: ${weeks} weeks`
+            );
+        })();
+
+        // Render results
+        const resultsDiv = document.getElementById('results');
+        let passCount = 0;
+        let failCount = 0;
+
+        results.forEach((r, i) => {
+            const div = document.createElement('div');
+            div.className = 'test-section';
+            const status = r.passed ? 'PASS' : 'FAIL';
+            const statusClass = r.passed ? 'pass' : 'fail';
+            if (r.passed) passCount++; else failCount++;
+            div.innerHTML = `
+                <strong>Test ${i + 1}:</strong> ${r.name}<br>
+                <span class="${statusClass}">${status}</span>
+                ${r.details ? `<br><small>Details: ${r.details}</small>` : ''}
+            `;
+            resultsDiv.appendChild(div);
+        });
+
+        const summary = document.createElement('div');
+        summary.innerHTML = `<h2>Summary: <span class="pass">${passCount} passed</span>, <span class="fail">${failCount} failed</span></h2>`;
+        resultsDiv.insertBefore(summary, resultsDiv.firstChild);
+    </script>
+</body>
+</html>
